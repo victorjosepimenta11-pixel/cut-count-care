@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       clients: {
         Row: {
+          card_token: string
           created_at: string
           id: string
           name: string
@@ -25,6 +26,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          card_token?: string
           created_at?: string
           id?: string
           name: string
@@ -33,6 +35,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          card_token?: string
           created_at?: string
           id?: string
           name?: string
@@ -84,6 +87,34 @@ export type Database = {
           },
         ]
       }
+      loyalty_settings: {
+        Row: {
+          reward: string
+          shop_name: string
+          shop_phone: string | null
+          stamps_needed: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          reward?: string
+          shop_name?: string
+          shop_phone?: string | null
+          stamps_needed?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          reward?: string
+          shop_name?: string
+          shop_phone?: string | null
+          stamps_needed?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
@@ -108,7 +139,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_loyalty_card: { Args: { p_token: string }; Returns: Json }
+      new_card_token: { Args: Record<PropertyKey, never>; Returns: string }
     }
     Enums: {
       [_ in never]: never

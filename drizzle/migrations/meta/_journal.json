@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796255391461,
+      "tag": "0000_cartao_fidelidade",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796255415053,
+      "tag": "0001_loyalty_settings_api_grants",
+      "breakpoints": true
+    }
+  ]
+}

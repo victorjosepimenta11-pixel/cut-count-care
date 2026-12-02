@@ -9,11 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { Plus, Search, Gift, ChevronRight } from "lucide-react";
+import { Plus, Search, Gift, Scissors } from "lucide-react";
 import { toast } from "sonner";
-import { brl, fidelityProgress } from "@/lib/fidelity";
+import { brl, cardProgress, useLoyaltySettings, waCardLink } from "@/lib/fidelity";
+import { WhatsIcon } from "@/components/card/LoyaltyCard";
 
 export const Route = createFileRoute("/clientes/")({
   head: () => ({ meta: [{ title: "Clientes — BarberPro" }] }),
@@ -29,6 +29,8 @@ function ClientsPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
+  const [justStamped, setJustStamped] = useState<string | null>(null);
+  const settings = useLoyaltySettings(user?.id);
 
   useEffect(() => {
     if (!loading && !user) navigate({ to: "/login" });
@@ -57,13 +59,67 @@ function ClientsPage() {
   const enriched = useMemo(() => {
     return clients.map((c) => {
       const my = cuts.filter((h) => h.client_id === c.id);
-      const fp = fidelityProgress(my);
+      const fp = cardProgress(my, settings.stampsNeeded);
       const pending = my.filter((h) => !h.is_paid && !h.is_courtesy).reduce((s, h) => s + Number(h.price), 0);
       return { ...c, totalCuts: my.length, fp, pending };
     });
-  }, [clients, cuts]);
+  }, [clients, cuts, settings.stampsNeeded]);
 
-  const filtered = enriched.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()));
+  const term = search.toLowerCase();
+  const digits = search.replace(/\D/g, "");
+  const filtered = enriched.filter(
+    (c) => c.name.toLowerCase().includes(term) || (!!digits && (c.phone ?? "").replace(/\D/g, "").includes(digits)),
+  );
+
+  // +1: carimba o corte de hoje com o último valor do cliente (ou R$ 40), já pago
+  const stamp = useMutation({
+    mutationFn: async (clientId: string) => {
+      if (!user) throw new Error("Não autenticado");
+      const last = cuts
+        .filter((h) => h.client_id === clientId && !h.is_courtesy)
+        .sort((a, b) => b.cut_date.localeCompare(a.cut_date))[0];
+      const { data, error } = await supabase
+        .from("haircuts")
+        .insert({
+          user_id: user.id,
+          client_id: clientId,
+          cut_date: new Date().toISOString(),
+          price: last ? Number(last.price) : 40,
+          is_courtesy: false,
+          is_paid: true,
+        })
+        .select("id")
+        .single();
+      if (error) throw error;
+      return { clientId, cutId: data.id };
+    },
+    onSuccess: async ({ clientId, cutId }) => {
+      await qc.invalidateQueries();
+      setJustStamped(clientId);
+      const c = enriched.find((x) => x.id === clientId);
+      const my = [...cuts.filter((h) => h.client_id === clientId), { cut_date: new Date().toISOString(), is_courtesy: false }];
+      const fp = cardProgress(my, settings.stampsNeeded);
+      const wa = c ? waCardLink(c, fp, settings) : "";
+      toast.success(`Carimbado: ${c?.name ?? "cliente"}`, {
+        description: fp.available > 0 ? `${settings.reward} liberado!` : `${fp.filled}/${settings.stampsNeeded} carimbos`,
+        duration: 8000,
+        action: {
+          label: "Desfazer",
+          onClick: async () => {
+            const { error } = await supabase.from("haircuts").delete().eq("id", cutId);
+            if (error) return toast.error(error.message);
+            toast("Carimbo desfeito.");
+            setJustStamped(null);
+            qc.invalidateQueries();
+          },
+        },
+        cancel: wa
+          ? { label: "Avisar no WhatsApp", onClick: () => window.open(wa, "_blank", "noopener") }
+          : undefined,
+      });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   const create = useMutation({
     mutationFn: async () => {
@@ -131,7 +187,7 @@ function ClientsPage() {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Buscar cliente..."
+            placeholder="Buscar por nome ou telefone..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-10 h-12"
@@ -144,46 +200,73 @@ function ClientsPage() {
               Nenhum cliente {search ? "encontrado" : "cadastrado ainda"}.
             </Card>
           )}
-          {filtered.map((c) => (
-            <Link
-              key={c.id}
-              to="/clientes/$id"
-              params={{ id: c.id }}
-              className="block group"
-            >
-              <Card className="p-4 hover:border-primary/50 transition-colors">
-                <div className="flex items-center gap-4">
-                  <div className="h-12 w-12 rounded-full bg-accent grid place-items-center font-display font-bold text-lg">
-                    {c.name.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="font-semibold truncate">{c.name}</p>
-                      {c.fp.eligible && (
-                        <span className="inline-flex items-center gap-1 text-xs bg-warning/20 text-warning px-2 py-0.5 rounded-full">
-                          <Gift className="h-3 w-3" /> Cortesia disponível
-                        </span>
-                      )}
+          {filtered.map((c) => {
+            const wa = waCardLink(c, c.fp, settings);
+            const isNew = c.id === justStamped;
+            return (
+              <Card key={c.id} className={`p-4 transition-colors hover:border-primary/50 ${isNew ? "border-primary/60" : ""}`}>
+                <div className="flex items-center gap-3">
+                  <Link to="/clientes/$id" params={{ id: c.id }} className="flex flex-1 min-w-0 items-center gap-4 group">
+                    <div className="h-12 w-12 shrink-0 rounded-full bg-accent grid place-items-center font-display font-bold text-lg">
+                      {c.name.charAt(0).toUpperCase()}
                     </div>
-                    <div className="flex items-center gap-3 mt-2">
-                      <div className="flex-1 max-w-[160px]">
-                        <Progress value={(c.fp.display / c.fp.goal) * 100} className="h-1.5" />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="font-semibold truncate group-hover:text-primary transition-colors">{c.name}</p>
+                        {c.fp.available > 0 && (
+                          <span className="inline-flex shrink-0 items-center gap-1 text-xs bg-warning/20 text-warning px-2 py-0.5 rounded-full">
+                            <Gift className="h-3 w-3" /> {c.fp.available > 1 ? `${c.fp.available} grátis` : "Grátis"}
+                          </span>
+                        )}
                       </div>
-                      <span className="text-xs text-muted-foreground">
-                        {c.fp.display}/{c.fp.goal}
+                      <span className="lc-punches mt-2" aria-label={`${c.fp.filled} de ${settings.stampsNeeded}`}>
+                        {Array.from({ length: settings.stampsNeeded }, (_, i) => (
+                          <i
+                            key={i}
+                            className={`${i < c.fp.filled ? "on" : ""}${i === settings.stampsNeeded - 1 ? " prize" : ""}${isNew && i === c.fp.filled - 1 ? " new" : ""}`}
+                          />
+                        ))}
                       </span>
-                      <span className="text-xs text-muted-foreground">·</span>
-                      <span className="text-xs text-muted-foreground">{c.totalCuts} cortes</span>
-                      {c.pending > 0 && (
-                        <span className="text-xs font-semibold text-warning">{brl(c.pending)} pendente</span>
-                      )}
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5">
+                        <span className="text-xs text-muted-foreground">
+                          {c.fp.filled}/{settings.stampsNeeded}
+                        </span>
+                        <span className="text-xs text-muted-foreground">·</span>
+                        <span className="text-xs text-muted-foreground">{c.totalCuts} cortes</span>
+                        {c.pending > 0 && (
+                          <span className="text-xs font-semibold text-warning">{brl(c.pending)} pendente</span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  <ChevronRight className="h-5 w-5 text-muted-foreground group-hover:text-primary transition" />
+                  </Link>
+                  {wa && (
+                    <a
+                      href={wa}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={`Mandar o cartão para ${c.name} no WhatsApp`}
+                      aria-label={`WhatsApp de ${c.name}`}
+                      className="h-12 w-12 shrink-0 grid place-items-center rounded-full border border-border text-[#3ecf7a] hover:bg-accent transition"
+                    >
+                      <WhatsIcon size={22} />
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    title={`Carimbar corte de ${c.name}`}
+                    disabled={stamp.isPending}
+                    onClick={() => stamp.mutate(c.id)}
+                    className="h-14 w-14 shrink-0 rounded-full bg-primary text-primary-foreground grid place-items-center leading-none shadow-lg shadow-primary/25 transition active:translate-y-0.5 active:scale-95 disabled:opacity-60"
+                  >
+                    <span className="flex flex-col items-center">
+                      <Scissors className="h-4 w-4" />
+                      <b className="font-display text-base">+1</b>
+                    </span>
+                  </button>
                 </div>
               </Card>
-            </Link>
-          ))}
+            );
+          })}
         </div>
       </div>
     </AppShell>

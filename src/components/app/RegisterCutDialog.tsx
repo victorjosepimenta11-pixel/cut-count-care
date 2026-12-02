@@ -14,7 +14,7 @@ import { ChevronsUpDown, Scissors, Gift, CalendarDays } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { fidelityProgress, brl } from "@/lib/fidelity";
+import { cardProgress, brl, useLoyaltySettings } from "@/lib/fidelity";
 import type { Tables } from "@/integrations/supabase/types";
 
 type Client = Tables<"clients">;
@@ -70,7 +70,8 @@ export function RegisterCutDialog({
     },
   });
 
-  const progress = fidelityProgress(clientCuts);
+  const settings = useLoyaltySettings(user?.id);
+  const progress = cardProgress(clientCuts, settings.stampsNeeded);
   const selected = clients.find((c) => c.id === clientId);
 
   const mutation = useMutation({
@@ -163,13 +164,13 @@ export function RegisterCutDialog({
 
           {clientId && (
             <div className="rounded-lg bg-accent/40 p-3 text-sm">
-              {progress.eligible ? (
+              {progress.available > 0 ? (
                 <p className="flex items-center gap-2 text-warning">
-                  <Gift className="h-4 w-4" /> Este cliente atingiu {progress.goal} cortes — ofereça uma cortesia!
+                  <Gift className="h-4 w-4" /> {settings.reward} liberado{progress.available > 1 ? ` (${progress.available} acumulados)` : ""}. Use a opção Cortesia.
                 </p>
               ) : (
                 <p className="text-muted-foreground">
-                  Progresso de fidelidade: <span className="text-foreground font-semibold">{progress.display}/{progress.goal}</span>
+                  Cartão fidelidade: <span className="text-foreground font-semibold">{progress.filled}/{settings.stampsNeeded}</span> · faltam {progress.remaining}
                 </p>
               )}
             </div>

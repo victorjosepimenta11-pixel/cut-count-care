@@ -1,17 +1,29 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app/AppShell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { RegisterCutDialog } from "@/components/app/RegisterCutDialog";
-import { ArrowLeft, Phone, Gift, CheckCircle2, Trash2 } from "lucide-react";
+import { ArrowLeft, Phone, Gift, CheckCircle2, Trash2, Copy, ExternalLink, RefreshCw, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { brl, fidelityProgress } from "@/lib/fidelity";
+import {
+  brl,
+  cardLink,
+  cardProgress,
+  cardSerial,
+  newCardToken,
+  stampDates,
+  useLoyaltySettings,
+  waCardLink,
+} from "@/lib/fidelity";
+import { PunchCard, WhatsIcon } from "@/components/card/LoyaltyCard";
 
 export const Route = createFileRoute("/clientes/$id")({
   component: ClientDetailPage,
@@ -70,6 +82,68 @@ function ClientDetailPage() {
     },
   });
 
+  const settings = useLoyaltySettings(user?.id);
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ name: "", phone: "", notes: "" });
+
+  const redeem = useMutation({
+    mutationFn: async () => {
+      if (!user) throw new Error("Não autenticado");
+      const { error } = await supabase.from("haircuts").insert({
+        user_id: user.id,
+        client_id: id,
+        cut_date: new Date().toISOString(),
+        price: 0,
+        is_courtesy: true,
+        is_paid: true,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success(`${settings.reward} usado. Cartão novo começando.`);
+      qc.invalidateQueries();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const regenerate = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("clients").update({ card_token: newCardToken() }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Link novo gerado. O antigo parou de funcionar.");
+      qc.invalidateQueries({ queryKey: ["client", id] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const updateClient = useMutation({
+    mutationFn: async () => {
+      if (!form.name.trim()) throw new Error("Informe o nome");
+      const { error } = await supabase
+        .from("clients")
+        .update({ name: form.name.trim(), phone: form.phone.trim() || null, notes: form.notes.trim() || null })
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Dados salvos");
+      setEditing(false);
+      qc.invalidateQueries();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  // anima o carimbo novo quando um corte acabou de ser registrado
+  const lastCount = useRef<number | null>(null);
+  const [animate, setAnimate] = useState(false);
+  useEffect(() => {
+    const n = cuts.filter((c) => !c.is_courtesy).length;
+    if (lastCount.current !== null && n > lastCount.current) setAnimate(true);
+    lastCount.current = n;
+  }, [cuts]);
+
   const removeClient = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.from("clients").delete().eq("id", id);
@@ -83,7 +157,10 @@ function ClientDetailPage() {
 
   if (loading || !user || !client) return null;
 
-  const fp = fidelityProgress(cuts);
+  const p = cardProgress(cuts, settings.stampsNeeded);
+  const dates = stampDates(cuts, p);
+  const link = cardLink(client.card_token);
+  const waHref = waCardLink(client, p, settings);
   const totalSpent = cuts.filter((c) => c.is_paid && !c.is_courtesy).reduce((s, c) => s + Number(c.price), 0);
   const pending = cuts.filter((c) => !c.is_paid && !c.is_courtesy).reduce((s, c) => s + Number(c.price), 0);
 
@@ -115,21 +192,35 @@ function ClientDetailPage() {
             </div>
           </div>
 
-          <div className="mt-6">
-            <div className="flex items-center justify-between text-sm mb-2">
-              <span className="text-muted-foreground">Fidelidade</span>
-              <span className="font-semibold">
-                {fp.display}/{fp.goal} cortes
-              </span>
-            </div>
-            <Progress value={(fp.display / fp.goal) * 100} className="h-2" />
-            {fp.eligible && (
-              <p className="mt-3 inline-flex items-center gap-2 text-sm bg-warning/20 text-warning px-3 py-1.5 rounded-full">
-                <Gift className="h-4 w-4" /> Cliente ganhou um corte cortesia!
-              </p>
-            )}
-          </div>
         </Card>
+
+        <div className="py-2">
+          <PunchCard
+            key={animate ? "live" : "still"}
+            shopName={settings.shopName}
+            reward={settings.reward}
+            clientName={client.name}
+            serial={cardSerial(client.id)}
+            p={p}
+            dates={dates}
+            animate={animate}
+          />
+        </div>
+
+        {p.available > 0 && (
+          <Button
+            size="lg"
+            variant="outline"
+            className="w-full h-14 text-base border-warning/50 text-warning hover:bg-warning/10 hover:text-warning"
+            disabled={redeem.isPending}
+            onClick={() => {
+              if (confirm(`Registrar o ${settings.reward} hoje?`)) redeem.mutate();
+            }}
+          >
+            <Gift className="h-5 w-5 mr-2" /> Usar {settings.reward}
+            {p.available > 1 ? ` (${p.available} acumulados)` : ""}
+          </Button>
+        )}
 
         <div className="grid grid-cols-3 gap-3">
           <Card className="p-4">
@@ -150,6 +241,40 @@ function ClientDetailPage() {
           defaultClientId={id}
           trigger={<Button size="lg" className="w-full h-14 text-base">Registrar corte para {client.name.split(" ")[0]}</Button>}
         />
+
+        <Card className="p-5 space-y-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="font-display text-xl font-bold">Mandar o cartão</h2>
+            <span className="text-xs uppercase tracking-widest text-muted-foreground">sem senha</span>
+          </div>
+          <p className="text-sm text-muted-foreground">O cliente abre no celular e vê os carimbos e quantos cortes faltam.</p>
+          <p className="rounded-md bg-muted px-3 py-2 font-mono text-xs break-all">{link}</p>
+          <div className="flex flex-wrap gap-2">
+            {waHref ? (
+              <Button asChild className="bg-[#1f8a4c] text-white hover:bg-[#1f8a4c]/90">
+                <a href={waHref} target="_blank" rel="noreferrer">
+                  <WhatsIcon /> Enviar no WhatsApp
+                </a>
+              </Button>
+            ) : (
+              <span className="text-xs text-muted-foreground self-center">Coloque o WhatsApp do cliente para enviar direto.</span>
+            )}
+            <Button
+              variant="outline"
+              onClick={async () => {
+                await navigator.clipboard.writeText(link);
+                toast.success("Link copiado");
+              }}
+            >
+              <Copy className="h-4 w-4" /> Copiar link
+            </Button>
+            <Button variant="outline" asChild>
+              <a href={link} target="_blank" rel="noreferrer">
+                <ExternalLink className="h-4 w-4" /> Ver como o cliente
+              </a>
+            </Button>
+          </div>
+        </Card>
 
         <div>
           <h2 className="font-display text-xl font-bold mb-3">Histórico</h2>
@@ -209,7 +334,50 @@ function ClientDetailPage() {
           </div>
         </div>
 
-        <div className="pt-4 border-t border-border">
+        <Card className="p-5">
+          {editing ? (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Nome</Label>
+                <Input className="h-11" maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Telefone (WhatsApp)</Label>
+                <Input className="h-11" inputMode="tel" maxLength={30} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Observações</Label>
+                <Textarea rows={3} maxLength={500} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+              </div>
+              <div className="flex gap-2">
+                <Button disabled={updateClient.isPending} onClick={() => updateClient.mutate()}>Salvar</Button>
+                <Button variant="ghost" onClick={() => setEditing(false)}>Cancelar</Button>
+              </div>
+            </div>
+          ) : (
+            <Button
+              variant="ghost"
+              className="w-full justify-start"
+              onClick={() => {
+                setForm({ name: client.name, phone: client.phone ?? "", notes: client.notes ?? "" });
+                setEditing(true);
+              }}
+            >
+              <Pencil className="h-4 w-4 mr-2" /> Editar dados do cliente
+            </Button>
+          )}
+        </Card>
+
+        <div className="pt-4 border-t border-border flex flex-wrap gap-2">
+          <Button
+            variant="ghost"
+            disabled={regenerate.isPending}
+            onClick={() => {
+              if (confirm("Gerar link novo? O link antigo para de funcionar.")) regenerate.mutate();
+            }}
+          >
+            <RefreshCw className="h-4 w-4 mr-2" /> Gerar link novo
+          </Button>
           <Button
             variant="ghost"
             className="text-destructive hover:text-destructive"

@@ -1,5 +1,5 @@
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
-import { LayoutDashboard, Users, LogOut, Scissors } from "lucide-react";
+import { LayoutDashboard, Users, LogOut, Scissors, Settings } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { type ReactNode } from "react";
@@ -12,6 +12,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const nav = [
     { to: "/", label: "Início", icon: LayoutDashboard },
     { to: "/clientes", label: "Clientes", icon: Users },
+    { to: "/ajustes", label: "Ajustes", icon: Settings },
   ] as const;
 
   return (
@@ -69,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Mobile bottom nav */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-20 backdrop-blur-xl bg-background/85 border-t border-border">
-        <div className="grid grid-cols-2 max-w-md mx-auto">
+        <div className="grid grid-cols-3 max-w-md mx-auto">
           {nav.map((n) => {
             const Icon = n.icon;
             const active = loc.pathname === n.to || (n.to === "/clientes" && loc.pathname.startsWith("/clientes"));

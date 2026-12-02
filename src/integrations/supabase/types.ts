@@ -16,7 +16,6 @@ export type Database = {
     Tables: {
       clients: {
         Row: {
-          card_token: string
           created_at: string
           id: string
           name: string
@@ -24,8 +23,8 @@ export type Database = {
           phone: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          card_token?: string
           created_at?: string
           id?: string
           name: string
@@ -34,7 +33,6 @@ export type Database = {
           user_id: string
         }
         Update: {
-          card_token?: string
           created_at?: string
           id?: string
           name?: string
@@ -55,6 +53,7 @@ export type Database = {
           price: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -85,39 +84,13 @@ export type Database = {
           },
         ]
       }
-      loyalty_settings: {
-        Row: {
-          reward: string
-          shop_name: string
-          shop_phone: string | null
-          stamps_needed: number
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          reward?: string
-          shop_name?: string
-          shop_phone?: string | null
-          stamps_needed?: number
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          reward?: string
-          shop_name?: string
-          shop_phone?: string | null
-          stamps_needed?: number
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       profiles: {
         Row: {
           created_at: string
           full_name: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           full_name?: string | null
@@ -135,8 +108,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      get_loyalty_card: { Args: { p_token: string }; Returns: Json }
-      new_card_token: { Args: never; Returns: string }
+      [_ in never]: never
     }
     Enums: {
       [_ in never]: never

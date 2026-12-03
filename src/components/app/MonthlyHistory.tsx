@@ -28,6 +28,7 @@ export interface MonthSummary {
   revenue: number;
   pending: number;
   courtesyCount: number;
+  browCount: number;
   averageTicket: number;
   date: Date;
 }
@@ -241,7 +242,10 @@ function MonthDetailsDialog({ month, onClose }: { month: MonthSummary | null; on
           <div className="grid grid-cols-2 gap-2">
             <Card className="p-3">
               <p className="text-xs text-muted-foreground uppercase">Cortes</p>
-              <p className="font-display text-xl font-bold mt-1">{month.cutsCount}</p>
+              <p className="font-display text-xl font-bold mt-1">
+                {month.cutsCount}
+                {month.browCount > 0 && <span className="text-sm text-muted-foreground"> + {month.browCount} sobrancelha</span>}
+              </p>
             </Card>
             <Card className="p-3 bg-primary/10 border-primary/30">
               <p className="text-xs text-muted-foreground uppercase">Faturado</p>
@@ -279,6 +283,7 @@ function MonthDetailsDialog({ month, onClose }: { month: MonthSummary | null; on
                     month: "short",
                     year: "numeric",
                   })}
+                  {c.service === "sobrancelha" && " · Sobrancelha"}
                   {!c.is_courtesy && ` · ${brl(Number(c.price))}`}
                 </p>
               </div>

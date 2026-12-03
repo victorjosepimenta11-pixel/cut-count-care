@@ -9,7 +9,7 @@ import { PeriodSelector, type PeriodType } from "@/components/app/PeriodSelector
 import { MonthlyHistory, type MonthSummary } from "@/components/app/MonthlyHistory";
 import { Card } from "@/components/ui/card";
 import { Users, Scissors, DollarSign, Gift, ArrowRight } from "lucide-react";
-import { brl } from "@/lib/fidelity";
+import { brl, isHaircut } from "@/lib/fidelity";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
@@ -38,6 +38,7 @@ type Haircut = {
   price: number | string;
   is_paid: boolean;
   is_courtesy: boolean;
+  service?: string;
 };
 
 function getRange(period: PeriodType, selectedDate: Date) {
@@ -134,7 +135,8 @@ function HomePage() {
       .filter((c) => !c.is_paid && !c.is_courtesy)
       .reduce((s, c) => s + Number(c.price), 0);
     return {
-      cutsCount: cuts.length,
+      cutsCount: cuts.filter(isHaircut).length,
+      browCount: cuts.filter((c) => !isHaircut(c)).length,
       revenue,
       pending,
       courtesy: cuts.filter((c) => c.is_courtesy).length,
@@ -156,19 +158,21 @@ function HomePage() {
           revenue: 0,
           pending: 0,
           courtesyCount: 0,
+          browCount: 0,
           averageTicket: 0,
           date: first,
         });
       }
       const m = map.get(key)!;
-      m.cutsCount += 1;
+      if (isHaircut(c)) m.cutsCount += 1;
+      else m.browCount += 1;
       if (c.is_courtesy) m.courtesyCount += 1;
       else if (c.is_paid) m.revenue += Number(c.price);
       else m.pending += Number(c.price);
     }
     const list = Array.from(map.values()).sort((a, b) => b.date.getTime() - a.date.getTime());
     for (const m of list) {
-      const paidCount = m.cutsCount - m.courtesyCount;
+      const paidCount = m.cutsCount + m.browCount - m.courtesyCount;
       m.averageTicket = paidCount > 0 ? (m.revenue + m.pending) / paidCount : 0;
     }
     return list;
@@ -208,7 +212,11 @@ function HomePage() {
 
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <StatCard icon={Users} label="Clientes" value={clientsCount ?? 0} />
-          <StatCard icon={Scissors} label="Cortes no período" value={stats.cutsCount} />
+          <StatCard
+            icon={Scissors}
+            label="Cortes no período"
+            value={stats.browCount ? `${stats.cutsCount} + ${stats.browCount} sobr.` : stats.cutsCount}
+          />
           <StatCard icon={DollarSign} label="Faturado" value={brl(stats.revenue)} accent />
           <StatCard icon={Gift} label="Cortesias" value={stats.courtesy} />
         </section>

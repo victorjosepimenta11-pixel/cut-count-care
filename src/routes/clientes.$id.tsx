@@ -15,6 +15,7 @@ import { ArrowLeft, Phone, Gift, CheckCircle2, Trash2, Copy, ExternalLink, Refre
 import { toast } from "sonner";
 import {
   brl,
+  isHaircut,
   cardLink,
   cardProgress,
   cardSerial,
@@ -139,7 +140,7 @@ function ClientDetailPage() {
   const lastCount = useRef<number | null>(null);
   const [animate, setAnimate] = useState(false);
   useEffect(() => {
-    const n = cuts.filter((c) => !c.is_courtesy).length;
+    const n = cuts.filter((c) => isHaircut(c) && !c.is_courtesy).length;
     if (lastCount.current !== null && n > lastCount.current) setAnimate(true);
     lastCount.current = n;
   }, [cuts]);
@@ -225,7 +226,7 @@ function ClientDetailPage() {
         <div className="grid grid-cols-3 gap-3">
           <Card className="p-4">
             <p className="text-xs text-muted-foreground uppercase">Total cortes</p>
-            <p className="font-display text-2xl font-bold mt-1">{cuts.length}</p>
+            <p className="font-display text-2xl font-bold mt-1">{cuts.filter(isHaircut).length}</p>
           </Card>
           <Card className="p-4">
             <p className="text-xs text-muted-foreground uppercase">Pago</p>
@@ -293,6 +294,9 @@ function ClientDetailPage() {
                         year: "numeric",
                       })}
                     </p>
+                    {c.service === "sobrancelha" && (
+                      <Badge variant="outline" className="border-primary/40 text-primary">Sobrancelha</Badge>
+                    )}
                     {c.is_courtesy ? (
                       <Badge className="bg-warning/20 text-warning border-warning/40 hover:bg-warning/20">
                         <Gift className="h-3 w-3 mr-1" /> Cortesia

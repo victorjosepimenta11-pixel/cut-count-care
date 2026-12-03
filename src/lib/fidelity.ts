@@ -66,9 +66,13 @@ export function progress(cortes: number, gratis: number, needed: number): Progre
   };
 }
 
-type CutLike = { cut_date: string; is_courtesy: boolean };
+type CutLike = { cut_date: string; is_courtesy: boolean; service?: string };
 
-export function cardProgress(cuts: CutLike[], needed: number) {
+/** Sobrancelha entra no faturamento, mas não é corte e não carimba o cartão. */
+export const isHaircut = (c: { service?: string }) => c.service !== "sobrancelha";
+
+export function cardProgress(all: CutLike[], needed: number) {
+  const cuts = all.filter(isHaircut);
   const cortes = cuts.filter((c) => !c.is_courtesy).length;
   return progress(cortes, cuts.length - cortes, needed);
 }
@@ -77,7 +81,7 @@ export function cardProgress(cuts: CutLike[], needed: number) {
 export function stampDates(cuts: CutLike[], p: Progress) {
   if (!p.filled) return [];
   return cuts
-    .filter((c) => !c.is_courtesy)
+    .filter((c) => isHaircut(c) && !c.is_courtesy)
     .map((c) => c.cut_date)
     .sort()
     .slice(-p.filled);

@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Plus, Search, Gift, Scissors } from "lucide-react";
 import { toast } from "sonner";
-import { brl, cardProgress, useLoyaltySettings, waCardLink } from "@/lib/fidelity";
+import { brl, cardProgress, isHaircut, useLoyaltySettings, waCardLink } from "@/lib/fidelity";
 import { WhatsIcon } from "@/components/card/LoyaltyCard";
 
 export const Route = createFileRoute("/clientes/")({
@@ -61,7 +61,7 @@ function ClientsPage() {
       const my = cuts.filter((h) => h.client_id === c.id);
       const fp = cardProgress(my, settings.stampsNeeded);
       const pending = my.filter((h) => !h.is_paid && !h.is_courtesy).reduce((s, h) => s + Number(h.price), 0);
-      return { ...c, totalCuts: my.length, fp, pending };
+      return { ...c, totalCuts: my.filter(isHaircut).length, fp, pending };
     });
   }, [clients, cuts, settings.stampsNeeded]);
 
@@ -76,7 +76,7 @@ function ClientsPage() {
     mutationFn: async (clientId: string) => {
       if (!user) throw new Error("Não autenticado");
       const last = cuts
-        .filter((h) => h.client_id === clientId && !h.is_courtesy)
+        .filter((h) => h.client_id === clientId && !h.is_courtesy && isHaircut(h))
         .sort((a, b) => b.cut_date.localeCompare(a.cut_date))[0];
       const { data, error } = await supabase
         .from("haircuts")
@@ -125,9 +125,10 @@ function ClientsPage() {
     mutationFn: async () => {
       if (!user) throw new Error("Não autenticado");
       if (!name.trim()) throw new Error("Informe o nome");
+      if (phone.replace(/\D/g, "").length < 10) throw new Error("Coloque o WhatsApp do cliente com DDD");
       const { error } = await supabase
         .from("clients")
-        .insert({ user_id: user.id, name: name.trim(), phone: phone || null, notes: notes || null });
+        .insert({ user_id: user.id, name: name.trim(), phone: phone.trim(), notes: notes || null });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -167,7 +168,7 @@ function ClientsPage() {
                   <Input value={name} onChange={(e) => setName(e.target.value)} className="h-11" />
                 </div>
                 <div className="space-y-2">
-                  <Label>Telefone (WhatsApp)</Label>
+                  <Label>Telefone (WhatsApp) *</Label>
                   <Input value={phone} onChange={(e) => setPhone(e.target.value)} className="h-11" placeholder="(11) 9 9999-9999" />
                 </div>
                 <div className="space-y-2">

@@ -54,7 +54,6 @@ export type Database = {
           is_courtesy: boolean
           is_paid: boolean
           price: number
-          service: string
           user_id: string
         }
         ComputedFields: never
@@ -66,7 +65,6 @@ export type Database = {
           is_courtesy?: boolean
           is_paid?: boolean
           price?: number
-          service?: string
           user_id: string
         }
         Update: {
@@ -77,7 +75,6 @@ export type Database = {
           is_courtesy?: boolean
           is_paid?: boolean
           price?: number
-          service?: string
           user_id?: string
         }
         Relationships: [

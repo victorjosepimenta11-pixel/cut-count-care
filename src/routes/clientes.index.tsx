@@ -16,7 +16,7 @@ import { brl, cardProgress, useLoyaltySettings, waCardLink } from "@/lib/fidelit
 import { WhatsIcon } from "@/components/card/LoyaltyCard";
 
 export const Route = createFileRoute("/clientes/")({
-  head: () => ({ meta: [{ title: "Clientes — BarberPro" }] }),
+  head: () => ({ meta: [{ title: "Clientes — Darlan Barbearia" }] }),
   component: ClientsPage,
 });
 

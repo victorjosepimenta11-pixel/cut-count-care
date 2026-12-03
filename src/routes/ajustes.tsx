@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { useLoyaltySettings } from "@/lib/fidelity";
 
 export const Route = createFileRoute("/ajustes")({
-  head: () => ({ meta: [{ title: "Ajustes — BarberPro" }] }),
+  head: () => ({ meta: [{ title: "Ajustes — Darlan Barbearia" }] }),
   component: AjustesPage,
 });
 
@@ -35,7 +35,7 @@ function AjustesPage() {
       const needed = Math.round(Number(form.stampsNeeded));
       const { error } = await supabase.from("loyalty_settings").upsert({
         user_id: user.id,
-        shop_name: form.shopName.trim().slice(0, 60) || "BarberPro",
+        shop_name: form.shopName.trim().slice(0, 60) || "Darlan Barbearia",
         stamps_needed: needed >= 2 && needed <= 30 ? needed : 10,
         reward: form.reward.trim().slice(0, 60) || "1 corte grátis",
         shop_phone: form.shopPhone.trim().slice(0, 30) || null,

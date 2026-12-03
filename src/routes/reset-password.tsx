@@ -10,8 +10,8 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Redefinir senha — BarberPro" },
-      { name: "description", content: "Defina uma nova senha para sua conta BarberPro." },
+      { title: "Redefinir senha — Darlan Barbearia" },
+      { name: "description", content: "Defina uma nova senha para sua conta Darlan Barbearia." },
     ],
   }),
   component: ResetPasswordPage,

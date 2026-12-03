@@ -19,7 +19,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS clients_card_token_idx ON public.clients(card_
 -- 2) Regras do cartão (uma linha por barbeiro)
 CREATE TABLE IF NOT EXISTS public.loyalty_settings (
   user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  shop_name TEXT NOT NULL DEFAULT 'BarberPro',
+  shop_name TEXT NOT NULL DEFAULT 'Darlan Barbearia',
   stamps_needed INT NOT NULL DEFAULT 10 CHECK (stamps_needed BETWEEN 2 AND 30),
   reward TEXT NOT NULL DEFAULT '1 corte grátis',
   shop_phone TEXT,
@@ -41,7 +41,7 @@ AS $$
   SELECT json_build_object(
     'client_id', c.id,
     'name', c.name,
-    'shop_name', COALESCE(s.shop_name, 'BarberPro'),
+    'shop_name', COALESCE(s.shop_name, 'Darlan Barbearia'),
     'stamps_needed', COALESCE(s.stamps_needed, 10),
     'reward', COALESCE(s.reward, '1 corte grátis'),
     'shop_phone', s.shop_phone,

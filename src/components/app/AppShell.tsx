@@ -23,7 +23,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="h-9 w-9 rounded-lg bg-primary text-primary-foreground grid place-items-center shadow-lg shadow-primary/20">
               <Scissors className="h-5 w-5" />
             </div>
-            <span className="font-display text-xl font-bold tracking-tight">BarberPro</span>
+            <span className="font-display text-xl font-bold tracking-tight">Darlan Barbearia</span>
           </Link>
           <nav className="hidden md:flex items-center gap-1">
             {nav.map((n) => {

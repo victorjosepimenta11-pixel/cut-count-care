@@ -13,7 +13,7 @@ export type LoyaltySettings = {
 };
 
 export const DEFAULT_SETTINGS: LoyaltySettings = {
-  shopName: "BarberPro",
+  shopName: "Darlan Barbearia",
   stampsNeeded: 10,
   reward: "1 corte grátis",
   shopPhone: "",

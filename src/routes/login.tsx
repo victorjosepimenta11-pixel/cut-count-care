@@ -13,8 +13,8 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
-      { title: "Entrar — BarberPro" },
-      { name: "description", content: "Acesse sua conta BarberPro." },
+      { title: "Entrar — Darlan Barbearia" },
+      { name: "description", content: "Acesse sua conta Darlan Barbearia." },
     ],
   }),
   component: LoginPage,
@@ -74,7 +74,7 @@ function LoginPage() {
           <div className="mx-auto h-14 w-14 rounded-2xl bg-primary text-primary-foreground grid place-items-center shadow-xl shadow-primary/30 mb-4">
             <Scissors className="h-7 w-7" />
           </div>
-          <h1 className="font-display text-4xl font-bold">BarberPro</h1>
+          <h1 className="font-display text-4xl font-bold">Darlan Barbearia</h1>
           <p className="text-muted-foreground mt-2">Gestão simples para barbeiros.</p>
         </div>
 
